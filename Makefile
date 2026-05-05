@@ -6,21 +6,21 @@ BINDIR ?= $(PREFIX)/bin
 DATADIR ?= $(PREFIX)/share
 # Can be overridden to use e.g. /usr/share/games
 GAMEDATADIR ?= $(DATADIR)
-EXE ?=
+EXE ?=.exe
 
-CFLAGS ?= -Wall -O2 -ffast-math -funroll-loops -fno-common
+CFLAGS ?= -Wall -O2 -ffast-math -funroll-loops -fno-common -Zexe
 SDL_CFLAGS = `sdl2-config --cflags`
 DEFINES = -Dstricmp=strcasecmp -Dstrnicmp=strncasecmp -DNDEBUG -DUSE_SDL -DUSE_NET -DZLIB_SUPPORT -DBZLIB_SUPPORT
 ifeq ($(SYSINSTALL), 1)
 DEFINES += -DGAMEDATADIR="\"$(GAMEDATADIR)\""
 endif
-INCLUDES = -I.
+INCLUDES = -I. -Zexe
 CFLAGS += $(DEFINES) $(SDL_CFLAGS) $(INCLUDES)
 export SDL_CFLAGS
 export DEFINES
 export INCLUDES
 
-LDFLAGS ?=
+LDFLAGS ?= -Zomf -Zhigh-mem
 SDL_LIBS = `sdl2-config --libs`
 LIBS = $(SDL_LIBS) -lSDL2_mixer -lSDL2_net -lbz2 -lz -lm
 
