@@ -79,19 +79,19 @@ int intr_sysupdate()
 
 	while (SDL_PollEvent(&e)) {
 		switch (e.type) {
-			case SDL_QUIT:
+			case SDL_EVENT_QUIT:
 				SDL_Quit();
 				exit(1);
 				break;
-			case SDL_MOUSEBUTTONDOWN:
-			case SDL_MOUSEBUTTONUP:
-				if (e.button.state == SDL_PRESSED &&
+			case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			case SDL_EVENT_MOUSE_BUTTON_UP:
+				if (e.button.down &&
 					((key_pressed(KEY_PL3_LEFT) && e.button.button == SDL_BUTTON_RIGHT) ||
 					 (key_pressed(KEY_PL3_RIGHT) && e.button.button == SDL_BUTTON_LEFT) ||
 					 (e.button.button == SDL_BUTTON_LEFT && e.button.button == SDL_BUTTON_RIGHT) ||
 					 e.button.button == SDL_BUTTON_MIDDLE)) {
 					addkey(KEY_PL3_JUMP & 0x7fff);
-				} else if (e.button.state == SDL_RELEASED &&
+				} else if (!e.button.down &&
 						   ((key_pressed(KEY_PL3_LEFT) && e.button.button == SDL_BUTTON_RIGHT) ||
 							(key_pressed(KEY_PL3_RIGHT) && e.button.button == SDL_BUTTON_LEFT) ||
 							e.button.button == SDL_BUTTON_MIDDLE)) {
@@ -101,8 +101,8 @@ int intr_sysupdate()
 				if (e.button.button == SDL_BUTTON_LEFT) {
 					SDL_Scancode scancode = KEY_PL3_LEFT;
 					scancode &= 0x7fff;
-					if (e.button.state == SDL_RELEASED) {
-						if (key_pressed(KEY_PL3_JUMP) && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_RIGHT)))
+					if (!e.button.down) {
+						if (key_pressed(KEY_PL3_JUMP) && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)))
 							addkey(KEY_PL3_RIGHT & 0x7fff);
 						else
 							scancode |= 0x8000;
@@ -111,8 +111,8 @@ int intr_sysupdate()
 				} else if (e.button.button == SDL_BUTTON_RIGHT) {
 					SDL_Scancode scancode = KEY_PL3_RIGHT;
 					scancode &= 0x7fff;
-					if (e.button.state == SDL_RELEASED) {
-						if (key_pressed(KEY_PL3_JUMP) && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)))
+					if (!e.button.down) {
+						if (key_pressed(KEY_PL3_JUMP) && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)))
 							addkey(KEY_PL3_LEFT & 0x7fff);
 						else
 							scancode |= 0x8000;
@@ -120,25 +120,25 @@ int intr_sysupdate()
 					addkey(scancode);
 				}
 				break;
-			case SDL_KEYDOWN:
-			case SDL_KEYUP:
+			case SDL_EVENT_KEY_DOWN:
+			case SDL_EVENT_KEY_UP:
 				if (e.key.repeat != 0) {
 					continue;
 				}
-				switch (e.key.keysym.scancode) {
+				switch (e.key.scancode) {
 					case SDL_SCANCODE_F12:
-						if (e.type == SDL_KEYDOWN) {
+						if (e.type == SDL_EVENT_KEY_DOWN) {
 							SDL_Quit();
 							exit(1);
 						}
 						break;
 					case SDL_SCANCODE_F10:
-						if (e.type == SDL_KEYDOWN) {
+						if (e.type == SDL_EVENT_KEY_DOWN) {
 							fs_toggle();
 						}
 						break;
 					case SDL_SCANCODE_1:
-						if (e.type == SDL_KEYUP)
+						if (e.type == SDL_EVENT_KEY_UP)
 							ai[0] = !ai[0];
 
 						/* Release keys, otherwise it will continue moving that way */
@@ -147,7 +147,7 @@ int intr_sysupdate()
 						addkey((KEY_PL1_JUMP & 0x7fff) | 0x8000);
 						break;
 					case SDL_SCANCODE_2:
-						if (e.type == SDL_KEYUP)
+						if (e.type == SDL_EVENT_KEY_UP)
 							ai[1] = !ai[1];
 
 						/* Release keys, otherwise it will continue moving that way */
@@ -156,7 +156,7 @@ int intr_sysupdate()
 						addkey((KEY_PL2_JUMP & 0x7fff) | 0x8000);
 						break;
 					case SDL_SCANCODE_3:
-						if (e.type == SDL_KEYUP)
+						if (e.type == SDL_EVENT_KEY_UP)
 							ai[2] = !ai[2];
 
 						/* Release keys, otherwise it will continue moving that way */
@@ -165,7 +165,7 @@ int intr_sysupdate()
 						addkey((KEY_PL3_JUMP & 0x7fff) | 0x8000);
 						break;
 					case SDL_SCANCODE_4:
-						if (e.type == SDL_KEYUP)
+						if (e.type == SDL_EVENT_KEY_UP)
 							ai[3] = !ai[3];
 
 						/* Release keys, otherwise it will continue moving that way */
@@ -174,18 +174,18 @@ int intr_sysupdate()
 						addkey((KEY_PL4_JUMP & 0x7fff) | 0x8000);
 						break;
 					case SDL_SCANCODE_ESCAPE:
-						if (e.type == SDL_KEYUP)
+						if (e.type == SDL_EVENT_KEY_UP)
 							addkey(1 | 0x8000);
 						else
 							addkey(1 & 0x7fff);
 						break;
 					default:
-						e.key.keysym.scancode &= 0x7fff;
-						if (e.type == SDL_KEYUP) {
-							e.key.keysym.scancode |= 0x8000;
-							add_last_key(e.key.keysym.sym);
+						e.key.scancode &= 0x7fff;
+						if (e.type == SDL_EVENT_KEY_UP) {
+							e.key.scancode |= 0x8000;
+							add_last_key(e.key.key);
 						}
-						addkey(e.key.keysym.scancode);
+						addkey(e.key.scancode);
 						break;
 				}
 				break;

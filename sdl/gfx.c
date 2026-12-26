@@ -25,9 +25,12 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 
-#include "SDL_endian.h"
+#include <SDL3/SDL_endian.h>
 #include "filter.h"
 #include "globals.h"
+#include "sdl3_window_compat.h"
+#include "sdl3_surface_compat.h"
+#include "sdl3_render_compat.h"
 
 #ifdef _WIN32
 #include "jumpnbump32.xpm"
@@ -98,11 +101,11 @@ static SDL_Surface *load_xpm_from_array(char **xpm)
 	if (images <= 0)
 		return NULL;
 
-	surface = SDL_CreateRGBSurface(SDL_SWSURFACE, width, height, 32, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
+	surface = CompatCreateRGBSurface(0, width, height, 32, 0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000);
 	if (!surface)
 		return NULL;
 
-	SDL_SetColorKey(surface, SDL_TRUE, SDL_MapRGBA(surface->format, 0, 0, 0, 0));
+	SDL_SetSurfaceColorKey(surface, true, SDL_MapSurfaceRGBA(surface, 0, 0, 0, 0));
 	while (colors--) {
 		p = *xpm++;
 
@@ -110,7 +113,7 @@ static SDL_Surface *load_xpm_from_array(char **xpm)
 		NEXT_TOKEN;
 
 		if (*p++ != 'c') {
-			SDL_FreeSurface(surface);
+			SDL_DestroySurface(surface);
 			return NULL;
 		}
 		NEXT_TOKEN;
@@ -133,14 +136,14 @@ static SDL_Surface *load_xpm_from_array(char **xpm)
 			Uint8 r, g, b, a;
 
 			if (*p == '\0') {
-				SDL_FreeSurface(surface);
+				SDL_DestroySurface(surface);
 				return NULL;
 			}
 			r = (pal[(int) *p] >> 16) & 0xff;
 			b = (pal[(int) *p] & 0xff);
 			g = (pal[(int) *p] >> 8) & 0xff;
 			a = (pal[(int) *p] >> 24) & 0xff;
-			pixels[x] = SDL_MapRGBA(surface->format, r, g, b, a);
+			pixels[x] = SDL_MapSurfaceRGBA(surface, r, g, b, a);
 			x++;
 			p++;
 		}
@@ -178,39 +181,43 @@ void open_screen(void)
 	int lval = 0;
 	int flags;
 
-	lval = SDL_Init(SDL_INIT_TIMER | SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
-	if (lval < 0) {
+	lval = SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_JOYSTICK);
+	if (!lval) {
 		fprintf(stderr, "SDL ERROR: %s\n", SDL_GetError());
 		exit(EXIT_FAILURE);
 	}
 
 	flags = SDL_WINDOW_RESIZABLE;
 	if (fullscreen)
-		flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-	SDL_CreateWindowAndRenderer(screen_width, screen_height, flags, &sdlWindow, &sdlRenderer);
+		flags |= SDL_WINDOW_FULLSCREEN;
+	sdlWindow = CompatCreateWindow("Jump 'n Bump", screen_width, screen_height, 0, flags);
+	if (sdlWindow)
+		sdlRenderer = CompatCreateRenderer(sdlWindow);
 
 	if (!sdlWindow || !sdlRenderer) {
 		fprintf(stderr, "SDL ERROR: %s\n", SDL_GetError());
 		exit(EXIT_FAILURE);
 	}
-	SDL_RenderSetLogicalSize(sdlRenderer, screen_width, screen_height);
+	SDL_SetRenderLogicalPresentation(sdlRenderer, screen_width, screen_height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-	jnb_texture = SDL_CreateTexture(sdlRenderer, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STREAMING, screen_width, screen_height);
+	jnb_texture = SDL_CreateTexture(sdlRenderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, screen_width, screen_height);
 	if (!jnb_texture) {
 		fprintf(stderr, "SDL ERROR: %s\n", SDL_GetError());
 		exit(EXIT_FAILURE);
 	}
 
-	jnb_surface = SDL_CreateRGBSurface(0, screen_width, screen_height, 8, 0, 0, 0, 0);
+	jnb_surface = SDL_CreateSurface(screen_width, screen_height, SDL_PIXELFORMAT_INDEX8);
+	if (jnb_surface)
+		SDL_CreateSurfacePalette(jnb_surface);
 	if (!jnb_surface) {
 		fprintf(stderr, "SDL ERROR: %s\n", SDL_GetError());
 		exit(EXIT_FAILURE);
 	}
 
 	if (fullscreen)
-		SDL_ShowCursor(0);
+		SDL_HideCursor();
 	else
-		SDL_ShowCursor(1);
+		SDL_ShowCursor();
 
 	SDL_SetWindowTitle(sdlWindow, "Jump 'n Bump");
 
@@ -242,7 +249,7 @@ void fs_toggle()
 		fullscreen ^= 1;
 		return;
 	}
-	if (SDL_SetWindowFullscreen(sdlWindow, (fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP)) == 0)
+	if (SDL_SetWindowFullscreen(sdlWindow, !fullscreen))
 		fullscreen ^= 1;
 	else
 		fprintf(stderr, "SDL ERROR: %s\n", SDL_GetError());
@@ -297,7 +304,7 @@ int get_color(int color, char pal[768])
 {
 	assert(color < 256);
 	assert(pal);
-	return SDL_MapRGB(jnb_surface->format, (Uint8) (pal[color * 3 + 0] << 2), (Uint8) (pal[color * 3 + 1] << 2), (Uint8) (pal[color * 3 + 2] << 2));
+	return SDL_MapSurfaceRGB(jnb_surface, (Uint8) (pal[color * 3 + 0] << 2), (Uint8) (pal[color * 3 + 1] << 2), (Uint8) (pal[color * 3 + 2] << 2));
 }
 
 int get_pixel(int page, int x, int y)
@@ -376,11 +383,11 @@ void flippage(int page)
 	memset(&dirty_blocks[page], 0, sizeof(int) * 25 * 16);
 	SDL_UnlockSurface(jnb_surface);
 
-	surface = SDL_ConvertSurfaceFormat(jnb_surface, SDL_PIXELFORMAT_RGB888, 0);
+	surface = SDL_ConvertSurface(jnb_surface, SDL_PIXELFORMAT_XRGB8888);
 	SDL_UpdateTexture(jnb_texture, NULL, surface->pixels, screen_width * sizeof(Uint32));
-	SDL_FreeSurface(surface);
+	SDL_DestroySurface(surface);
 	SDL_RenderClear(sdlRenderer);
-	SDL_RenderCopy(sdlRenderer, jnb_texture, NULL, NULL);
+	SDL_RenderTexture(sdlRenderer, jnb_texture, NULL, NULL);
 	SDL_RenderPresent(sdlRenderer);
 }
 
@@ -421,7 +428,7 @@ void setpalette(int index, int count, char *palette)
 		colors[i + index].b = palette[i * 3 + 2] << 2;
 		colors[i + index].a = 255;
 	}
-	SDL_SetPaletteColors(jnb_surface->format->palette, &colors[index], index, count);
+	SDL_SetPaletteColors(SDL_GetSurfacePalette(jnb_surface), &colors[index], index, count);
 }
 
 void fillpalette(int red, int green, int blue)
@@ -437,7 +444,7 @@ void fillpalette(int red, int green, int blue)
 		colors[i].b = blue << 2;
 		colors[i].a = 255;
 	}
-	SDL_SetPaletteColors(jnb_surface->format->palette, colors, 0, 256);
+	SDL_SetPaletteColors(SDL_GetSurfacePalette(jnb_surface), colors, 0, 256);
 }
 
 void get_block(int page, int x, int y, int width, int height, void *buffer)

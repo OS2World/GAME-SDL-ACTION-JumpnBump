@@ -28,7 +28,8 @@
 
 #include "globals.h"
 #ifdef USE_NET
-#include "SDL_net.h"
+#include "sdlnet_compat.h"
+#include <netinet/in.h>
 #endif /* USE_NET */
 
 /* networking shite. */

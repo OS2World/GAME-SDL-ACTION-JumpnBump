@@ -60,9 +60,13 @@ extern "C" {
 
 #include <sys/stat.h>
 
-#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
 #if USE_SDL_MIXER
-#include <SDL_mixer.h>
+#include "sdl3_mixer_compat.h"
 #endif
 
 #define JNB_MAX_PLAYERS 4

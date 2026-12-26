@@ -29,10 +29,10 @@ static int num_joys = 0;
 static SDL_Joystick *joys[4];
 
 /* assumes joysticks have at least one button, could check numbuttons first? */
-#define JOY_LEFT(num)  (num_joys > num && SDL_JoystickGetAxis(joys[num], 0) < -3200)
-#define JOY_RIGHT(num) (num_joys > num && SDL_JoystickGetAxis(joys[num], 0) > 3200)
+#define JOY_LEFT(num)  (num_joys > num && SDL_GetJoystickAxis(joys[num], 0) < -3200)
+#define JOY_RIGHT(num) (num_joys > num && SDL_GetJoystickAxis(joys[num], 0) > 3200)
 /* I find using the vertical axis to be annoying -- dnb */
-#define JOY_JUMP(num) (num_joys > num && SDL_JoystickGetButton(joys[num], 0))
+#define JOY_JUMP(num) (num_joys > num && SDL_GetJoystickButton(joys[num], 0))
 
 int calib_joy(int type)
 {
@@ -100,9 +100,12 @@ void init_inputs(void)
 {
 	int i;
 
-	num_joys = SDL_NumJoysticks();
-	for (i = 0; i < 4 && i < num_joys; ++i)
-		joys[i] = SDL_JoystickOpen(i);
+	{
+		SDL_JoystickID *ids = SDL_GetJoysticks(&num_joys);
+		for (i = 0; i < 4 && i < num_joys; ++i)
+			joys[i] = SDL_OpenJoystick(ids[i]);
+		SDL_free(ids);
+	}
 
 	main_info.mouse_enabled = 0;
 	main_info.joy_enabled = 0;

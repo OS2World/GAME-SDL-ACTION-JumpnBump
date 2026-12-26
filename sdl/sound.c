@@ -28,10 +28,14 @@
 #ifndef _WIN32
 #include <unistd.h>
 #endif
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
 
 #ifndef NO_SDL_MIXER
-#include "SDL_mixer.h"
+#include "sdl3_mixer_compat.h"
 
 static Mix_Music *current_music = (Mix_Music *) NULL;
 #endif
@@ -245,6 +249,22 @@ void mix_sound(void *unused, Uint8 *stream, int len)
 
 /* misc handling */
 
+static SDL_AudioStream *sfx_stream;
+
+static void SDLCALL sfx_callback(void *userdata, SDL_AudioStream *stream, int additional, int total)
+{
+	static Uint8 buf[2048];
+	(void) userdata;
+	(void) total;
+	while (additional > 0) {
+		int n = additional < (int) sizeof(buf) ? (additional + 3) & ~3 : (int) sizeof(buf);
+		memset(buf, 0, n);
+		mix_sound(NULL, buf, n);
+		SDL_PutAudioStreamData(stream, buf, n);
+		additional -= n;
+	}
+}
+
 char dj_init(void)
 {
 	Uint16 audio_format = MIX_DEFAULT_FORMAT;
@@ -271,9 +291,18 @@ char dj_init(void)
 	Mix_QuerySpec(&audio_rate, &audio_format, &audio_channels);
 	printf("Opened audio at %dHz %dbit %s, %d bytes audio buffer\n", audio_rate, (audio_format & 0xFF), (audio_channels > 1) ? "stereo" : "mono", audio_buffers);
 
-	Mix_SetMusicCMD(getenv("MUSIC_CMD"));
-
-	Mix_SetPostMix(mix_sound, NULL);
+	{
+		/* the sound effects have their own stream, mixed with the music by SDL */
+		SDL_AudioSpec spec;
+		spec.format = SDL_AUDIO_S16;
+		spec.channels = 2;
+		spec.freq = audio_rate;
+		sfx_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, sfx_callback, NULL);
+		if (sfx_stream)
+			SDL_ResumeAudioStreamDevice(sfx_stream);
+		else
+			fprintf(stderr, "Couldn't open the effects stream: %s\n", SDL_GetError());
+	}
 #else
 	main_info.no_sound = 1;
 	return 1;
@@ -352,9 +381,9 @@ void dj_set_sfx_volume(char volume)
 	if (main_info.no_sound)
 		return;
 
-	SDL_LockAudio();
+	SDL_LockAudioStream(sfx_stream);
 	global_sfx_volume = volume * 2;
-	SDL_UnlockAudio();
+	SDL_UnlockAudioStream(sfx_stream);
 }
 
 void dj_play_sfx(unsigned char sfx_num, unsigned short freq, char volume, char panning, unsigned short delay, signed char channel)
@@ -373,10 +402,10 @@ void dj_play_sfx(unsigned char sfx_num, unsigned short freq, char volume, char p
 	} else
 		slot = channel;
 
-	SDL_LockAudio();
+	SDL_LockAudioStream(sfx_stream);
 	addsfx((short *) sounds[sfx_num].buf, sounds[sfx_num].length, sounds[sfx_num].loop, freq, slot);
 	updateSoundParams(slot, volume * 2);
-	SDL_UnlockAudio();
+	SDL_UnlockAudioStream(sfx_stream);
 }
 
 char dj_get_sfx_settings(unsigned char sfx_num, sfx_data *data)
@@ -402,9 +431,9 @@ void dj_set_sfx_channel_volume(char channel_num, char volume)
 	if (main_info.no_sound)
 		return;
 
-	SDL_LockAudio();
+	SDL_LockAudioStream(sfx_stream);
 	updateSoundParams(channel_num, volume * 2);
-	SDL_UnlockAudio();
+	SDL_UnlockAudioStream(sfx_stream);
 }
 
 void dj_stop_sfx_channel(char channel_num)
@@ -412,9 +441,9 @@ void dj_stop_sfx_channel(char channel_num)
 	if (main_info.no_sound)
 		return;
 
-	SDL_LockAudio();
+	SDL_LockAudioStream(sfx_stream);
 	stopchan(channel_num);
-	SDL_UnlockAudio();
+	SDL_UnlockAudioStream(sfx_stream);
 }
 
 char dj_load_sfx(unsigned char *file_handle, char *filename, int file_length, char sfx_type, unsigned char sfx_num)

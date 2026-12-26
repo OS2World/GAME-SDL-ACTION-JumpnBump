@@ -1,0 +1,39 @@
+# Makefile.os2 -- Jump 'n Bump for ArcaOS/OS2 with SDL3
+SHELL    = sh
+CC       = gcc
+SDL3DIR ?= ../../LIBs/LIB-SDL3
+INCS     = -I. -I$(SDL3DIR)/sdl3/include -I$(SDL3DIR)/addons/mixer/include
+DEFS     = -Dstricmp=strcasecmp -Dstrnicmp=strncasecmp -DNDEBUG -DUSE_SDL -DUSE_NET -DZLIB_SUPPORT
+CFLAGS   = -O2 -Wall -ffast-math -funroll-loops -fno-common -mstackrealign $(DEFS) $(INCS)
+LDFLAGS  = -Zomf -Zhigh-mem -Zmap
+LIBS     = $(SDL3DIR)/addons/out/sdl3mix.a $(SDL3DIR)/package/out/sdl3.a -lsocket -lz -lm
+
+OBJS = main.obj menu.obj filter.obj network.obj sdl/gfx.obj sdl/interrpt.obj sdl/sound.obj sdl/input.obj \
+       sdlnet_compat.obj sdl3_mixer_compat.obj
+TOOLS = gobpack.exe jnbpack.exe
+GOBS  = data/font.gob data/numbers.gob data/objects.gob data/rabbit.gob
+DATA  = bump.mod calib.dat death.smp fly.smp jump.mod jump.smp levelmap.txt level.pcx mask.pcx \
+        menu.pcx menumask.pcx font.gob numbers.gob objects.gob rabbit.gob scores.mod splash.smp spring.smp
+
+all: jumpnbump.exe data/jumpbump.dat dlls
+
+dlls:
+	cp $(SDL3DIR)/sdl3.dll $(SDL3DIR)/addons/sdl3mix.dll .
+
+jumpnbump.exe: $(OBJS) jumpnbump.def
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS) jumpnbump.def
+
+%.obj: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+%.exe: modify/%.c
+	$(CC) -O2 -I. -Zomf -o $@ $<
+
+data/%.gob: data/%.pcx data/%.txt gobpack.exe
+	cd data && ../gobpack.exe $*
+
+data/jumpbump.dat: $(GOBS) jnbpack.exe
+	cd data && ../jnbpack.exe -o jumpbump.dat $(DATA)
+
+clean:
+	rm -f $(OBJS) $(TOOLS) $(GOBS) data/jumpbump.dat jumpnbump.exe jumpnbump.map
