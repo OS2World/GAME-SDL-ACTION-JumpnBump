@@ -1,5 +1,10 @@
 # GAME-SDL-ACTION-JumpnBump
 
+## 1.61r3 (SDL3)
+
+* **Ctrl+X** quits the game.
+* **Alt+Enter** switches between full screen and window.
+
 ## 1.61r2 (SDL3)
 
 * **Alt+Enter** switches between full screen and window.
