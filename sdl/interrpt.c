@@ -125,6 +125,14 @@ int intr_sysupdate()
 				if (e.key.repeat != 0) {
 					continue;
 				}
+				/* Alt+Enter toggles full screen, like F10 */
+				if ((e.key.scancode == SDL_SCANCODE_RETURN || e.key.scancode == SDL_SCANCODE_KP_ENTER) &&
+				    (e.key.mod & SDL_KMOD_ALT)) {
+					if (e.type == SDL_EVENT_KEY_DOWN) {
+						fs_toggle();
+					}
+					continue;
+				}
 				switch (e.key.scancode) {
 					case SDL_SCANCODE_F12:
 						if (e.type == SDL_EVENT_KEY_DOWN) {

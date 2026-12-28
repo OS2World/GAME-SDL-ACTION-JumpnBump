@@ -1,5 +1,9 @@
 # GAME-SDL-ACTION-JumpnBump
 
+## 1.61r2 (SDL3)
+
+* **Alt+Enter** switches between full screen and window.
+
 ## 1.61 Release 1 (SDL3)
 
 * This version uses SDL 3 instead of SDL 2. The DLLs it needs are in the release zip; the
